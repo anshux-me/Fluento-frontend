@@ -1,4 +1,4 @@
-# LinguaAI Frontend
+# Fluento Frontend
 
 React + Vite + Tailwind frontend with brutalist minimal design.
 
