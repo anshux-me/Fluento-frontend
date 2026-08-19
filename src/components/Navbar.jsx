@@ -27,9 +27,8 @@ export function Navbar() {
             <div className="max-w-7xl mx-auto px-4">
                 <div className="flex items-center justify-between h-16">
                     {/* Logo */}
-                    <Link to="/" className="flex items-center gap-2">
-                        <span className="text-2xl">🧠</span>
-                        <span className="font-black text-xl tracking-tight">FLUENTO</span>
+                    <Link to="/" className="logo-wordmark" aria-label="Fluento home">
+                        Fluento
                     </Link>
 
                     {/* Navigation Links */}

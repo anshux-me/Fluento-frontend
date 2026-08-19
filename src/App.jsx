@@ -68,7 +68,7 @@ function AppContent() {
             {/* Footer */}
             <footer className="border-t-4 border-brutal-black bg-brutal-white p-4 text-center">
                 <p className="font-mono text-sm text-gray-600">
-                    🧠 Fluento — AI-Powered Language Learning
+                    <span className="logo-wordmark logo-wordmark-small">Fluento</span> — AI-Powered Language Learning
                 </p>
             </footer>
         </div>

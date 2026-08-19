@@ -31,6 +31,28 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.logo-wordmark {
+  color: var(--brutal-black);
+  font-family: 'Caveat', 'Segoe Script', cursive;
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  transform: rotate(-3deg);
+  transform-origin: left center;
+}
+
+.logo-wordmark-small {
+  display: inline-block;
+  font-size: 1.45rem;
+  vertical-align: -0.25rem;
+}
+
+.logo-wordmark-auth {
+  display: inline-block;
+  font-size: 3.5rem;
+}
+
 /* Brutalist Scrollbar */
 ::-webkit-scrollbar {
   width: 12px;

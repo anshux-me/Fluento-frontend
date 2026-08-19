@@ -68,8 +68,8 @@ export function Register() {
             <div className="w-full max-w-md animate-in">
                 {/* Header */}
                 <div className="text-center mb-8">
-                    <h1 className="text-4xl font-black uppercase tracking-tight mb-2">
-                        🧠 FLUENTO
+                    <h1 className="logo-wordmark logo-wordmark-auth mb-2">
+                        Fluento
                     </h1>
                     <p className="font-mono text-gray-600">
                         Start your language journey
