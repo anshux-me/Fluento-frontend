@@ -57,9 +57,10 @@ export function Pronunciation() {
             const evalResult = await evaluatePronunciation(audioBlob, currentWord.word);
             setResult(evalResult);
 
-            // Update user stats
+            // Update user stats with distinct-word streak & idempotency support
             if (user) {
-                await updateUserStats(user.uid, evalResult.score, 'pronunciation');
+                const attemptId = `pronunciation_${currentWord.word}_${Date.now()}`;
+                await updateUserStats(user.uid, evalResult.score, 'pronunciation', currentWord.word, difficulty, attemptId);
             }
         } catch (err) {
             setError('Failed to evaluate pronunciation. Please try again.');

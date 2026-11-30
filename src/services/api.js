@@ -83,7 +83,7 @@ export async function getUserStats(firebaseUid) {
 /**
  * Update user stats after practice session
  */
-export async function updateUserStats(firebaseUid, xpEarned, mode) {
+export async function updateUserStats(firebaseUid, xpEarned, mode, word = null, difficulty = null, attemptId = null) {
     return apiRequest('/user/stats', {
         method: 'POST',
         headers: {
@@ -93,6 +93,9 @@ export async function updateUserStats(firebaseUid, xpEarned, mode) {
         body: JSON.stringify({
             xp_earned: xpEarned,
             mode,
+            word,
+            difficulty,
+            attempt_id: attemptId
         }),
     });
 }
@@ -160,7 +163,37 @@ export async function evaluateSpelling(userText, targetWord) {
 }
 
 /**
- * Get TTS audio for a word
+ * Get TTS audio for a word.
+ * If wordId and difficulty are provided, checks Firestore directly or uses the backend Base64 cache.
+ * Falls back to legacy /spelling/tts/{word} endpoint.
+ */
+export async function getWordAudioUrl(word, difficulty = 'easy', wordId = null, existingBase64 = null) {
+    // 1. Instant Cache Hit: If the word document already had audio_base64
+    if (existingBase64) {
+        return `data:audio/mp3;base64,${existingBase64}`;
+    }
+
+    // 2. Fetch from backend Base64 cache endpoint if wordId is available
+    if (wordId && difficulty) {
+        try {
+            const data = await apiRequest(`/api/audio/${difficulty.toLowerCase()}/${wordId}`, {
+                method: 'POST'
+            });
+            if (data && data.audio_base64) {
+                return `data:audio/mp3;base64,${data.audio_base64}`;
+            }
+        } catch (err) {
+            console.warn('Backend Base64 audio fetch failed, falling back to stream:', err);
+        }
+    }
+
+    // 3. Fallback to direct stream endpoint
+    const blob = await apiRequest(`/spelling/tts/${encodeURIComponent(word)}`);
+    return createAudioUrl(blob);
+}
+
+/**
+ * Get TTS audio for a word (Legacy compatibility)
  */
 export async function getTTSAudio(word) {
     return apiRequest(`/spelling/tts/${encodeURIComponent(word)}`);

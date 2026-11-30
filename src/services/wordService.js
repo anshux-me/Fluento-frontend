@@ -79,12 +79,14 @@ export async function getRandomWord(difficulty) {
             const fallbackQ = query(wordsRef, limit(1));
             const fallbackSnap = await getDocs(fallbackQ);
             if (!fallbackSnap.empty) {
-                return formatWordData(fallbackSnap.docs[0].data());
+                const doc = fallbackSnap.docs[0];
+                return formatWordData(doc.data(), doc.id);
             }
             return null;
         }
 
-        return formatWordData(snapshot.docs[0].data());
+        const doc = snapshot.docs[0];
+        return formatWordData(doc.data(), doc.id);
     } catch (error) {
         console.error('Error fetching random word:', error);
         throw error;
@@ -178,14 +180,16 @@ async function getWordByIndex(difficulty, index) {
 /**
  * Format word data for API response
  */
-function formatWordData(data) {
+function formatWordData(data, id = null) {
     return {
+        id: id || data.id || null,
         word: data.word || '',
         pos: data.pos || '',
         difficulty: data.difficulty || 'Medium',
         definition: data.definitions?.[0] || '',
         examples: data.examples || [],
-        synonyms: data.synonyms || []
+        synonyms: data.synonyms || [],
+        audio_base64: data.audio_base64 || null
     };
 }
 
