@@ -5,7 +5,7 @@
 
 import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { getWord, getTTSAudio, evaluateSpelling, updateUserStats, createAudioUrl, revokeAudioUrl } from '../services/api';
+import { getWord, getWordAudioUrl, evaluateSpelling, updateUserStats, revokeAudioUrl } from '../services/api';
 import AudioPlayer from '../components/AudioPlayer';
 
 export function Spelling() {
@@ -28,8 +28,8 @@ export function Spelling() {
         setUserInput('');
         setShowHint(false);
 
-        // Revoke old audio URL
-        if (audioUrl) {
+        // Revoke old blob audio URL if it was a blob URL
+        if (audioUrl && audioUrl.startsWith('blob:')) {
             revokeAudioUrl(audioUrl);
             setAudioUrl(null);
         }
@@ -39,9 +39,8 @@ export function Spelling() {
             const word = await getWord('spelling', difficulty);
             setCurrentWord(word);
 
-            // Get TTS audio
-            const audioBlob = await getTTSAudio(word.word);
-            const url = createAudioUrl(audioBlob);
+            // Get TTS audio (uses Firestore Base64 cache first, then Groq on-demand)
+            const url = await getWordAudioUrl(word.word, difficulty, word.id, word.audio_base64);
             setAudioUrl(url);
         } catch (err) {
             setError('Failed to load word. Please try again.');
@@ -57,7 +56,7 @@ export function Spelling() {
 
         // Cleanup on unmount
         return () => {
-            if (audioUrl) {
+            if (audioUrl && audioUrl.startsWith('blob:')) {
                 revokeAudioUrl(audioUrl);
             }
         };
@@ -75,9 +74,10 @@ export function Spelling() {
             const evalResult = await evaluateSpelling(userInput.trim(), currentWord.word);
             setResult(evalResult);
 
-            // Update user stats
+            // Update user stats with distinct-word streak & idempotency support
             if (user) {
-                await updateUserStats(user.uid, evalResult.score, 'spelling');
+                const attemptId = `spelling_${currentWord.word}_${Date.now()}`;
+                await updateUserStats(user.uid, evalResult.score, 'spelling', currentWord.word, difficulty, attemptId);
             }
         } catch (err) {
             setError('Failed to evaluate spelling. Please try again.');
