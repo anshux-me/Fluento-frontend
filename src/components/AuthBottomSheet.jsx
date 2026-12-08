@@ -84,9 +84,9 @@ export default function AuthBottomSheet({
   const displayError = localError || error;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 bg-black/45 backdrop-blur-[2px]">
       <div
-        className="w-full max-w-[430px] rounded-t-3xl p-6 pb-8 shadow-2xl max-h-[88vh] overflow-y-auto"
+        className="w-full max-w-[430px] md:max-w-md rounded-t-3xl md:rounded-3xl p-6 pb-8 md:pb-6 shadow-2xl max-h-[88vh] overflow-y-auto"
         style={{
           backgroundColor: t.card,
           color: t.text,

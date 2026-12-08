@@ -124,7 +124,7 @@ export default function Pronunciation() {
   const posText = wordObj?.pos || wordObj?.part_of_speech || 'word';
 
   return (
-    <div className="flex flex-col min-h-[calc(100%-1rem)] justify-between space-y-4 pb-28">
+    <div className="max-w-2xl mx-auto flex flex-col min-h-[calc(100vh-8rem)] md:min-h-0 justify-between md:justify-start space-y-4 md:space-y-6 pb-28 md:pb-12">
       {/* Top Difficulty Pill */}
       <div className="flex items-center justify-between gap-2">
         <div
@@ -220,6 +220,18 @@ export default function Pronunciation() {
             Evaluating phonemes...
           </p>
         )}
+
+        <div className="hidden md:block pt-3">
+          <AudioRecorder
+            isRecording={isRecording}
+            isEvaluating={evaluating}
+            isPlayingRef={playingRef}
+            onStartRecording={startRecording}
+            onStopRecording={stopRecording}
+            onListen={handleListen}
+            onSkip={() => fetchNextWord(difficulty)}
+          />
+        </div>
       </section>
 
       {(errorMsg || recorderError) && (
@@ -299,16 +311,18 @@ export default function Pronunciation() {
         </section>
       )}
 
-      {/* Lower-Third Thumb-Docked Mic Controls */}
-      <AudioRecorder
-        isRecording={isRecording}
-        isEvaluating={evaluating}
-        isPlayingRef={playingRef}
-        onStartRecording={startRecording}
-        onStopRecording={stopRecording}
-        onListen={handleListen}
-        onSkip={() => fetchNextWord(difficulty)}
-      />
+      {/* Lower-Third Thumb-Docked Mic Controls (Mobile) */}
+      <div className="md:hidden">
+        <AudioRecorder
+          isRecording={isRecording}
+          isEvaluating={evaluating}
+          isPlayingRef={playingRef}
+          onStartRecording={startRecording}
+          onStopRecording={stopRecording}
+          onListen={handleListen}
+          onSkip={() => fetchNextWord(difficulty)}
+        />
+      </div>
     </div>
   );
 }

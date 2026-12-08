@@ -76,7 +76,7 @@ export default function Dashboard() {
   ].sort((a, b) => b.total_xp - a.total_xp);
 
   return (
-    <div className="space-y-5 pb-28">
+    <div className="space-y-5 md:space-y-7 pb-28 md:pb-12">
       {/* 1. Uncluttered Greeting Header */}
       <header className="flex items-center justify-between gap-3 pt-1">
         <div>
@@ -99,139 +99,145 @@ export default function Dashboard() {
         <BotanicalWatermark className="w-16 h-16 opacity-65 shrink-0" />
       </header>
 
-      {/* 2. Hero Word of the Day */}
-      <WordOfTheDay dailyWord={dailyWord} />
+      {/* Middle Editorial Grid */}
+      <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+        {/* Left / Main Column */}
+        <div className="space-y-5 lg:col-span-7">
+          {/* 2. Hero Word of the Day */}
+          <WordOfTheDay dailyWord={dailyWord} />
 
-      {/* 3. 2-Column Practice Launcher Bento Row */}
-      <section className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => navigate('/pronunciation')}
-          className="min-h-[138px] p-4 rounded-3xl text-left flex flex-col justify-between transition-transform active:scale-[0.98]"
-          style={cardStyle('default')}
-        >
-          <div
-            className="w-10 h-10 rounded-2xl flex items-center justify-center"
-            style={{ backgroundColor: t.softSurface, color: t.primary }}
-          >
-            <Mic size={20} />
-          </div>
-          <div>
-            <h2 className="font-serif text-[18px] font-medium leading-tight" style={{ color: t.text }}>
-              Pronunciation
-            </h2>
-            <p className="text-[12px] mt-0.5" style={{ color: t.muted }}>
-              Speak &amp; score phonemes
-            </p>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/spelling')}
-          className="min-h-[138px] p-4 rounded-3xl text-left flex flex-col justify-between transition-transform active:scale-[0.98]"
-          style={cardStyle('accent')}
-        >
-          <div
-            className="w-10 h-10 rounded-2xl flex items-center justify-center"
-            style={{ backgroundColor: `${t.accent}20`, color: t.accent }}
-          >
-            <Headphones size={20} />
-          </div>
-          <div>
-            <h2 className="font-serif text-[18px] font-medium leading-tight" style={{ color: t.text }}>
-              Spelling Audio
-            </h2>
-            <p className="text-[12px] mt-0.5" style={{ color: t.muted }}>
-              Listen &amp; spell accurately
-            </p>
-          </div>
-        </button>
-      </section>
-
-      {/* 4. Compact Weekly Leaderboard Card */}
-      <section className="p-4" style={cardStyle('default')}>
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div>
-            <p
-              className="text-[10px] font-semibold uppercase tracking-[0.14em]"
-              style={{ color: t.muted }}
+          {/* 3. 2-Column Practice Launcher Bento Row */}
+          <section className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/pronunciation')}
+              className="min-h-[138px] p-4 rounded-3xl text-left flex flex-col justify-between transition-transform active:scale-[0.98]"
+              style={cardStyle('default')}
             >
-              SCHOLAR CIRCLE
-            </p>
-            <h2 className="font-serif text-[18px] font-medium leading-tight" style={{ color: t.text }}>
-              Weekly Leaderboard
-            </h2>
-          </div>
+              <div
+                className="w-10 h-10 rounded-2xl flex items-center justify-center"
+                style={{ backgroundColor: t.softSurface, color: t.primary }}
+              >
+                <Mic size={20} />
+              </div>
+              <div>
+                <h2 className="font-serif text-[18px] font-medium leading-tight" style={{ color: t.text }}>
+                  Pronunciation
+                </h2>
+                <p className="text-[12px] mt-0.5" style={{ color: t.muted }}>
+                  Speak &amp; score phonemes
+                </p>
+              </div>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => setShowLeaderboardSheet(true)}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-transform active:scale-95"
-            style={{
-              backgroundColor: t.bg,
-              borderColor: t.border,
-              color: t.text,
-            }}
-          >
-            <span>Full Standings</span>
-            <ChevronUp size={13} />
-          </button>
+            <button
+              type="button"
+              onClick={() => navigate('/spelling')}
+              className="min-h-[138px] p-4 rounded-3xl text-left flex flex-col justify-between transition-transform active:scale-[0.98]"
+              style={cardStyle('accent')}
+            >
+              <div
+                className="w-10 h-10 rounded-2xl flex items-center justify-center"
+                style={{ backgroundColor: `${t.accent}20`, color: t.accent }}
+              >
+                <Headphones size={20} />
+              </div>
+              <div>
+                <h2 className="font-serif text-[18px] font-medium leading-tight" style={{ color: t.text }}>
+                  Spelling Audio
+                </h2>
+                <p className="text-[12px] mt-0.5" style={{ color: t.muted }}>
+                  Listen &amp; spell accurately
+                </p>
+              </div>
+            </button>
+          </section>
+
+          {/* 5. Enhanced XP Progress Card */}
+          <XPBar totalXP={userXP} />
         </div>
 
-        <div className="space-y-2">
-          {leaderboard.slice(0, 3).map((entry, idx) => {
-            const rank = idx + 1;
-            return (
-              <div
-                key={entry.id}
-                className="flex items-center justify-between px-3 py-2.5 rounded-2xl"
-                style={{
-                  backgroundColor: entry.isCurrentUser ? `${t.softSurface}88` : t.bg,
-                }}
+        {/* Right Column: Compact Weekly Leaderboard Card */}
+        <section className="p-4 lg:col-span-5" style={cardStyle('default')}>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <p
+                className="text-[10px] font-semibold uppercase tracking-[0.14em]"
+                style={{ color: t.muted }}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                SCHOLAR CIRCLE
+              </p>
+              <h2 className="font-serif text-[18px] font-medium leading-tight" style={{ color: t.text }}>
+                Weekly Leaderboard
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowLeaderboardSheet(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-transform active:scale-95"
+              style={{
+                backgroundColor: t.bg,
+                borderColor: t.border,
+                color: t.text,
+              }}
+            >
+              <span>Full Standings</span>
+              <ChevronUp size={13} />
+            </button>
+          </div>
+
+          <div className="space-y-2">
+            {leaderboard.map((entry, idx) => {
+              const rank = idx + 1;
+              return (
+                <div
+                  key={entry.id}
+                  className={`${idx >= 3 ? 'hidden lg:flex' : 'flex'} items-center justify-between px-3 py-2.5 rounded-2xl`}
+                  style={{
+                    backgroundColor: entry.isCurrentUser ? `${t.softSurface}88` : t.bg,
+                  }}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="w-6 h-6 rounded-full font-mono text-[11px] font-semibold flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: rank === 1 ? t.highlight : t.card,
+                        color: t.text,
+                      }}
+                    >
+                      {rank}
+                    </span>
+                    <span
+                      className="text-[13px] font-medium truncate"
+                      style={{ color: t.text }}
+                    >
+                      {entry.name}
+                    </span>
+                    {entry.isCurrentUser && (
+                      <span
+                        className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase text-white shrink-0"
+                        style={{ backgroundColor: t.accent }}
+                      >
+                        YOU
+                      </span>
+                    )}
+                  </div>
                   <span
-                    className="w-6 h-6 rounded-full font-mono text-[11px] font-semibold flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: rank === 1 ? t.highlight : t.card,
-                      color: t.text,
-                    }}
-                  >
-                    {rank}
-                  </span>
-                  <span
-                    className="text-[13px] font-medium truncate"
+                    className="font-mono text-[12px] font-semibold shrink-0"
                     style={{ color: t.text }}
                   >
-                    {entry.name}
+                    {entry.total_xp} XP
                   </span>
-                  {entry.isCurrentUser && (
-                    <span
-                      className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase text-white shrink-0"
-                      style={{ backgroundColor: t.accent }}
-                    >
-                      YOU
-                    </span>
-                  )}
                 </div>
-                <span
-                  className="font-mono text-[12px] font-semibold shrink-0"
-                  style={{ color: t.text }}
-                >
-                  {entry.total_xp} XP
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+              );
+            })}
+          </div>
+        </section>
+      </div>
 
-      {/* 5. Enhanced XP Progress Card */}
-      <XPBar totalXP={userXP} />
-
-      {/* 6. Achievement Badges 2x4 Grid */}
-      <section className="space-y-2.5">
+      {/* 6. Achievement Badges Gallery (Full Width) */}
+      <section className="space-y-3">
         <div className="flex items-center justify-between">
           <div>
             <p
@@ -245,17 +251,21 @@ export default function Dashboard() {
             </h2>
           </div>
         </div>
-        <BadgeDisplay stats={stats} badges={stats.badges} />
+        <BadgeDisplay
+          stats={stats}
+          badges={stats.badges}
+          gridClassName="grid grid-cols-2 sm:grid-cols-4 gap-2.5 md:gap-3"
+        />
       </section>
 
-      {/* Full-Standings Bottom Sheet */}
+      {/* Full-Standings Bottom Sheet / Desktop Modal */}
       {showLeaderboardSheet && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 bg-black/45 backdrop-blur-[2px]"
           onClick={() => setShowLeaderboardSheet(false)}
         >
           <div
-            className="w-full max-w-[430px] rounded-t-3xl p-5 pb-8 shadow-2xl max-h-[55vh] overflow-y-auto"
+            className="w-full max-w-[430px] md:max-w-md rounded-t-3xl md:rounded-3xl p-5 pb-8 md:pb-6 shadow-2xl max-h-[55vh] md:max-h-[75vh] overflow-y-auto"
             style={{
               backgroundColor: t.card,
               color: t.text,

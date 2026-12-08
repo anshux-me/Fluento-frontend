@@ -78,7 +78,7 @@ export default function Spelling() {
   const posText = wordObj?.pos || wordObj?.part_of_speech || 'word';
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="max-w-xl mx-auto space-y-4 md:space-y-5 pb-28 md:pb-12">
       {/* Top Difficulty & Skip Row */}
       <div className="flex items-center justify-between gap-2">
         <div

@@ -17,6 +17,31 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* Custom editorial scrollbar matching active theme */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--fl-border, #E5DFD3) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--fl-bg, #F5F0E6);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--fl-border, #E5DFD3);
+  border-radius: 9999px;
+  border: 2px solid var(--fl-bg, #F5F0E6);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--fl-muted, #6B7872);
+}
+
 /* Hide scrollbars inside mobile shell while preserving scroll */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

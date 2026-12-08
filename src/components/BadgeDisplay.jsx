@@ -125,14 +125,19 @@ export function evaluateBadges(stats = {}, backendBadges = []) {
   });
 }
 
-export default function BadgeDisplay({ stats = {}, badges = [], showCriteria = false }) {
+export default function BadgeDisplay({
+  stats = {},
+  badges = [],
+  showCriteria = false,
+  gridClassName = 'grid grid-cols-2 gap-2.5',
+}) {
   const { t, cardStyle } = useTheme();
   const [selectedBadge, setSelectedBadge] = useState(null);
   const evaluated = evaluateBadges(stats, badges);
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className={gridClassName}>
         {evaluated.map((badge) => {
           const Icon = badge.Icon;
           return (
@@ -188,11 +193,11 @@ export default function BadgeDisplay({ stats = {}, badges = [], showCriteria = f
 
       {selectedBadge && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-end md:items-center justify-center md:p-4 bg-black/45 backdrop-blur-[2px]"
           onClick={() => setSelectedBadge(null)}
         >
           <div
-            className="w-full max-w-[430px] rounded-t-3xl p-6 pb-8 shadow-2xl"
+            className="w-full max-w-[430px] md:max-w-md rounded-t-3xl md:rounded-3xl p-6 pb-8 md:pb-6 shadow-2xl"
             style={{
               backgroundColor: t.card,
               color: t.text,

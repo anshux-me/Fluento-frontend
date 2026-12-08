@@ -55,7 +55,9 @@ export default function Profile() {
   const unlockedCount = evaluatedBadges.filter((b) => b.unlocked).length;
 
   return (
-    <div className="space-y-5 pb-28">
+    <div className="space-y-5 lg:space-y-0 lg:grid lg:grid-cols-3 lg:gap-6 lg:items-start pb-28 md:pb-12">
+      {/* Left Column: Summary, XP & Streak */}
+      <div className="space-y-5 lg:col-span-1">
       {/* Compact Learner Header Card */}
       <section className="p-4 flex items-center justify-between gap-3" style={cardStyle('default')}>
         <div className="flex items-center gap-3 min-w-0">
@@ -142,8 +144,10 @@ export default function Profile() {
         </div>
       </section>
 
-      {/* Full 8-Badge Interactive Grid */}
-      <section className="space-y-2.5">
+      </div>
+
+      {/* Right Column: Full 8-Badge Interactive Grid */}
+      <section className="space-y-3 lg:col-span-2">
         <div>
           <p
             className="text-[10px] font-semibold uppercase tracking-[0.14em]"
@@ -155,7 +159,12 @@ export default function Profile() {
             All Badges
           </h2>
         </div>
-        <BadgeDisplay stats={stats} badges={stats.badges} showCriteria={true} />
+        <BadgeDisplay
+          stats={stats}
+          badges={stats.badges}
+          showCriteria={true}
+          gridClassName="grid grid-cols-2 sm:grid-cols-2 gap-2.5 md:gap-3"
+        />
       </section>
 
       <AuthBottomSheet

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 export const THEMES = {
   botanical: {
@@ -46,6 +46,14 @@ export function ThemeProvider({ children }) {
   });
 
   const t = THEMES[themeName] || THEMES.botanical;
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--fl-bg', t.bg);
+    root.style.setProperty('--fl-border', t.border);
+    root.style.setProperty('--fl-muted', t.muted);
+    root.style.setProperty('--fl-primary', t.primary);
+  }, [t]);
 
   const setTheme = (name) => {
     const next = name === 'terracotta' ? 'terracotta' : 'botanical';
