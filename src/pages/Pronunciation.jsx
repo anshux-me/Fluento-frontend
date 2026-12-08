@@ -1,214 +1,314 @@
-/**
- * Pronunciation Practice Page
- * Record voice and get pronunciation feedback
- */
-
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { getWord, evaluatePronunciation, updateUserStats } from '../services/api';
+import { useTheme } from '../theme/ThemeContext';
+import useAudioRecorder from '../hooks/useAudioRecorder';
+import {
+  createAudioUrl,
+  evaluatePronunciation,
+  getTTSAudio,
+  getWord,
+  revokeAudioUrl,
+  updateUserStats,
+} from '../services/api';
 import AudioRecorder from '../components/AudioRecorder';
 
-export function Pronunciation() {
-    const { user } = useAuth();
-    const [difficulty, setDifficulty] = useState('easy');
-    const [currentWord, setCurrentWord] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [evaluating, setEvaluating] = useState(false);
-    const [result, setResult] = useState(null);
-    const [error, setError] = useState(null);
-    const [audioBlob, setAudioBlob] = useState(null);
+const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
-    // Fetch a new word
-    const fetchWord = async () => {
-        setLoading(true);
-        setResult(null);
-        setError(null);
-        setAudioBlob(null);
+export default function Pronunciation() {
+  const { user } = useAuth();
+  const { t, cardStyle, buttonStyle } = useTheme();
+  const location = useLocation();
 
-        try {
-            const word = await getWord('pronunciation', difficulty);
-            setCurrentWord(word);
-        } catch (err) {
-            setError('Failed to load word. Please try again.');
-            console.error(err);
-        } finally {
-            setLoading(false);
+  const [difficulty, setDifficulty] = useState('easy');
+  const [wordObj, setWordObj] = useState(() => location.state?.preloadedWord || null);
+  const [loadingWord, setLoadingWord] = useState(false);
+  const [evaluating, setEvaluating] = useState(false);
+  const [playingRef, setPlayingRef] = useState(false);
+  const [result, setResult] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const {
+    isRecording,
+    audioBlob,
+    startRecording,
+    stopRecording,
+    clearAudio,
+    error: recorderError,
+  } = useAudioRecorder();
+
+  const fetchNextWord = useCallback(
+    async (diff = difficulty) => {
+      setLoadingWord(true);
+      setResult(null);
+      setErrorMsg('');
+      clearAudio();
+      try {
+        const data = await getWord('pronunciation', diff);
+        setWordObj(data);
+      } catch {
+        setErrorMsg('Could not load a word. Please try again.');
+      } finally {
+        setLoadingWord(false);
+      }
+    },
+    [difficulty, clearAudio]
+  );
+
+  useEffect(() => {
+    if (!location.state?.preloadedWord) {
+      fetchNextWord(difficulty);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [difficulty]);
+
+  useEffect(() => {
+    if (!audioBlob || !wordObj?.word) return;
+
+    let active = true;
+    async function evaluate() {
+      setEvaluating(true);
+      setErrorMsg('');
+      try {
+        const res = await evaluatePronunciation(audioBlob, wordObj.word);
+        if (!active) return;
+        setResult(res);
+
+        if (user?.uid && typeof res?.score === 'number') {
+          updateUserStats(
+            user.uid,
+            res.score,
+            'pronunciation',
+            wordObj.word,
+            difficulty
+          ).catch(() => {});
         }
-    };
-
-    // Fetch word on mount and difficulty change
-    useEffect(() => {
-        fetchWord();
-    }, [difficulty]);
-
-    // Handle recording complete
-    const handleRecordingComplete = (blob) => {
-        setAudioBlob(blob);
-    };
-
-    // Submit pronunciation for evaluation
-    const handleSubmit = async () => {
-        if (!audioBlob || !currentWord) return;
-
-        setEvaluating(true);
-        setError(null);
-
-        try {
-            const evalResult = await evaluatePronunciation(audioBlob, currentWord.word);
-            setResult(evalResult);
-
-            // Update user stats with distinct-word streak & idempotency support
-            if (user) {
-                const attemptId = `pronunciation_${currentWord.word}_${Date.now()}`;
-                await updateUserStats(user.uid, evalResult.score, 'pronunciation', currentWord.word, difficulty, attemptId);
-            }
-        } catch (err) {
-            setError('Failed to evaluate pronunciation. Please try again.');
-            console.error(err);
-        } finally {
-            setEvaluating(false);
+      } catch {
+        if (active) setErrorMsg('Evaluation failed. Please try recording again.');
+      } finally {
+        if (active) {
+          setEvaluating(false);
+          clearAudio();
         }
-    };
+      }
+    }
 
-    // Get score class for styling
-    const getScoreClass = (score) => {
-        if (score >= 90) return 'excellent';
-        if (score >= 70) return 'good';
-        if (score >= 50) return 'needs-work';
-        return 'poor';
+    evaluate();
+    return () => {
+      active = false;
     };
+  }, [audioBlob, wordObj, user?.uid, difficulty, clearAudio]);
 
-    return (
-        <div className="page-container max-w-4xl mx-auto">
-            <h1 className="page-header flex items-center gap-4">
-                <span>🎤</span> Pronunciation Practice
+  const handleListen = async () => {
+    if (!wordObj?.word || playingRef) return;
+    setPlayingRef(true);
+    try {
+      const blob = await getTTSAudio(wordObj.word);
+      const url = createAudioUrl(blob);
+      const audio = new Audio(url);
+      audio.onended = () => {
+        revokeAudioUrl(url);
+        setPlayingRef(false);
+      };
+      audio.onerror = () => {
+        revokeAudioUrl(url);
+        setPlayingRef(false);
+      };
+      await audio.play();
+    } catch {
+      setPlayingRef(false);
+    }
+  };
+
+  const wordText = wordObj?.word || 'effervescent';
+  const posText = wordObj?.pos || wordObj?.part_of_speech || 'word';
+
+  return (
+    <div className="flex flex-col min-h-[calc(100%-1rem)] justify-between space-y-4 pb-28">
+      {/* Top Difficulty Pill */}
+      <div className="flex items-center justify-between gap-2">
+        <div
+          className="inline-flex p-1 rounded-full border"
+          style={{ backgroundColor: t.card, borderColor: t.border }}
+        >
+          {DIFFICULTIES.map((diff) => {
+            const active = difficulty === diff;
+            return (
+              <button
+                key={diff}
+                type="button"
+                onClick={() => setDifficulty(diff)}
+                className="px-3 py-1 rounded-full text-[12px] font-semibold capitalize transition-colors"
+                style={{
+                  backgroundColor: active ? t.primary : 'transparent',
+                  color: active ? '#FFFFFF' : t.muted,
+                }}
+              >
+                {diff}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => fetchNextWord(difficulty)}
+          disabled={loadingWord || isRecording}
+          className="px-3 py-1.5 rounded-full border text-[12px] font-semibold transition-transform active:scale-95 disabled:opacity-50"
+          style={{
+            backgroundColor: t.card,
+            borderColor: t.border,
+            color: t.text,
+          }}
+        >
+          New Word
+        </button>
+      </div>
+
+      {/* Upper Word Stage Card */}
+      <section className="p-6 text-center space-y-3" style={cardStyle('default')}>
+        <span
+          className="inline-block px-3 py-1 rounded-full text-[11px] font-semibold capitalize"
+          style={{ backgroundColor: t.softSurface, color: t.primary }}
+        >
+          {posText} · {difficulty}
+        </span>
+
+        {loadingWord ? (
+          <div className="py-8 font-mono text-[13px]" style={{ color: t.muted }}>
+            Loading word...
+          </div>
+        ) : (
+          <>
+            <h1
+              className="font-serif text-[36px] font-medium leading-tight tracking-[-0.02em]"
+              style={{ color: t.text }}
+            >
+              {wordText}
             </h1>
+            {wordObj?.ipa && (
+              <p className="font-mono text-[14px]" style={{ color: t.muted }}>
+                {wordObj.ipa}
+              </p>
+            )}
+            {wordObj?.definition && (
+              <p className="text-[13px] leading-relaxed max-w-xs mx-auto" style={{ color: t.muted }}>
+                {wordObj.definition}
+              </p>
+            )}
+          </>
+        )}
 
-            {/* Difficulty Selector */}
-            <div className="card-brutal mb-8">
-                <h3 className="font-bold uppercase text-sm mb-3">Select Difficulty</h3>
-                <div className="flex flex-wrap gap-3">
-                    {['easy', 'medium', 'hard'].map((d) => (
-                        <button
-                            key={d}
-                            onClick={() => setDifficulty(d)}
-                            className={`
-                px-6 py-2 font-bold uppercase border-4 border-brutal-black
-                transition-all duration-150
-                ${difficulty === d
-                                    ? d === 'easy'
-                                        ? 'bg-brutal-green shadow-none translate-x-1 translate-y-1'
-                                        : d === 'medium'
-                                            ? 'bg-brutal-yellow shadow-none translate-x-1 translate-y-1'
-                                            : 'bg-brutal-red text-white shadow-none translate-x-1 translate-y-1'
-                                    : 'bg-brutal-white shadow-brutal hover:shadow-brutal-hover hover:-translate-x-0.5 hover:-translate-y-0.5'
-                                }
-              `}
-                        >
-                            {d}
-                        </button>
-                    ))}
-                </div>
+        {/* 12-bar live waveform visualizer */}
+        <div className="flex items-center justify-center gap-1.5 h-10 pt-2">
+          {Array.from({ length: 12 }).map((_, i) => (
+            <span
+              key={i}
+              className={`w-1.5 rounded-full transition-all ${
+                isRecording ? 'animate-wave h-8' : 'h-2.5'
+              }`}
+              style={{
+                backgroundColor: isRecording ? t.accent : t.border,
+                animationDelay: `${(i % 5) * 0.12}s`,
+              }}
+            />
+          ))}
+        </div>
+
+        {evaluating && (
+          <p className="font-mono text-[12px]" style={{ color: t.primary }}>
+            Evaluating phonemes...
+          </p>
+        )}
+      </section>
+
+      {(errorMsg || recorderError) && (
+        <div
+          className="px-4 py-2.5 rounded-2xl text-[12px] font-medium text-center"
+          style={{
+            backgroundColor: `${t.accent}18`,
+            color: t.accentDark,
+            border: `1px solid ${t.accent}44`,
+          }}
+        >
+          {errorMsg || recorderError}
+        </div>
+      )}
+
+      {/* Evaluation Result Card */}
+      {result && (
+        <section className="p-4 space-y-3" style={cardStyle('highlight')}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p
+                className="text-[10px] font-semibold uppercase tracking-[0.14em]"
+                style={{ color: t.muted }}
+              >
+                PHONEME SIMILARITY
+              </p>
+              <div className="flex items-center gap-2.5 mt-0.5">
+                <span
+                  className="font-serif text-[30px] font-medium leading-none"
+                  style={{ color: t.text }}
+                >
+                  {result.score ?? 0}
+                </span>
+                <span
+                  className="px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold"
+                  style={{ backgroundColor: t.highlight, color: t.text }}
+                >
+                  +{result.score ?? 0} XP
+                </span>
+              </div>
             </div>
 
-            {/* Error Message */}
-            {error && (
-                <div className="card-brutal bg-brutal-red/10 border-brutal-red p-4 mb-8">
-                    <p className="font-mono text-brutal-red">{error}</p>
-                </div>
-            )}
+            <button
+              type="button"
+              onClick={() => fetchNextWord(difficulty)}
+              className="px-4 py-2.5 text-[13px] font-semibold transition-transform active:scale-95"
+              style={buttonStyle('primary')}
+            >
+              Next -&gt;
+            </button>
+          </div>
 
-            {/* Word Display */}
-            {loading ? (
-                <div className="card-brutal text-center py-12">
-                    <p className="font-mono text-lg">Loading word...</p>
-                </div>
-            ) : currentWord && !result ? (
-                <div className="card-brutal mb-8">
-                    <div className="text-center mb-8">
-                        <span className={`difficulty-${difficulty} mb-4 inline-block`}>
-                            {difficulty.toUpperCase()}
-                        </span>
-                        <h2 className="text-3xl sm:text-5xl md:text-7xl font-black uppercase mb-4 break-words">
-                            {currentWord.word}
-                        </h2>
-                        <p className="font-mono text-gray-600 max-w-md mx-auto">
-                            {currentWord.definition}
-                        </p>
-                    </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="p-3 rounded-xl" style={{ backgroundColor: t.bg }}>
+              <p
+                className="text-[10px] font-semibold uppercase tracking-[0.14em] mb-1"
+                style={{ color: t.muted }}
+              >
+                Target Phonemes
+              </p>
+              <p className="font-mono text-[12px] break-all" style={{ color: t.text }}>
+                {result.target_phonemes || '—'}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl" style={{ backgroundColor: t.bg }}>
+              <p
+                className="text-[10px] font-semibold uppercase tracking-[0.14em] mb-1"
+                style={{ color: t.muted }}
+              >
+                Recognized Speech
+              </p>
+              <p className="font-mono text-[12px] break-all" style={{ color: t.text }}>
+                {result.recognized_phonemes || result.recognized_text || '—'}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
 
-                    {/* Recording Section */}
-                    <div className="border-t-4 border-brutal-black pt-8">
-                        <h3 className="font-bold uppercase text-center mb-6">
-                            Record Your Pronunciation
-                        </h3>
-                        <AudioRecorder onRecordingComplete={handleRecordingComplete} />
-
-                        {/* Submit Button */}
-                        {audioBlob && (
-                            <div className="mt-6 text-center">
-                                <button
-                                    onClick={handleSubmit}
-                                    disabled={evaluating}
-                                    className="btn-brutal-primary text-lg px-8 py-4"
-                                >
-                                    {evaluating ? 'EVALUATING...' : 'CHECK PRONUNCIATION'}
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
-            ) : null}
-
-            {/* Results Display */}
-            {result && (
-                <div className="card-brutal animate-bounce-in">
-                    <div className="text-center mb-8">
-                        <h3 className="font-bold uppercase text-lg mb-4">Your Score</h3>
-                        <div className={`score-display ${getScoreClass(result.score)}`}>
-                            {result.score}%
-                        </div>
-                        <p className="font-mono mt-4 text-lg">{result.feedback}</p>
-                    </div>
-
-                    {/* Details */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8 border-t-4 border-brutal-black pt-6">
-                        <div className="p-4 bg-gray-100 border-2 border-brutal-black">
-                            <h4 className="font-bold uppercase text-sm mb-2">Target Word</h4>
-                            <p className="font-mono text-lg">{result.target_word}</p>
-                            <p className="font-mono text-sm text-gray-600 mt-1">
-                                /{result.target_phonemes}/
-                            </p>
-                        </div>
-                        <div className="p-4 bg-gray-100 border-2 border-brutal-black">
-                            <h4 className="font-bold uppercase text-sm mb-2">We Heard</h4>
-                            <p className="font-mono text-lg">{result.recognized_text || '(nothing)'}</p>
-                            <p className="font-mono text-sm text-gray-600 mt-1">
-                                /{result.recognized_phonemes}/
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* XP Earned */}
-                    <div className="text-center p-4 bg-brutal-yellow border-4 border-brutal-black mb-6">
-                        <p className="font-black text-lg">
-                            +{result.score} XP EARNED! 🎉
-                        </p>
-                    </div>
-
-                    {/* Next Word Button */}
-                    <div className="text-center">
-                        <button
-                            onClick={fetchWord}
-                            className="btn-brutal-secondary text-lg"
-                        >
-                            NEXT WORD →
-                        </button>
-                    </div>
-                </div>
-            )}
-        </div>
-    );
+      {/* Lower-Third Thumb-Docked Mic Controls */}
+      <AudioRecorder
+        isRecording={isRecording}
+        isEvaluating={evaluating}
+        isPlayingRef={playingRef}
+        onStartRecording={startRecording}
+        onStopRecording={stopRecording}
+        onListen={handleListen}
+        onSkip={() => fetchNextWord(difficulty)}
+      />
+    </div>
+  );
 }
-
-export default Pronunciation;

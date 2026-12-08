@@ -1,151 +1,168 @@
-/**
- * Profile Page
- * User profile with stats and badges
- */
-
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { LogOut } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { getUserProfile } from '../services/api';
-import XPBar from '../components/XPBar';
-import BadgeDisplay from '../components/BadgeDisplay';
+import { useTheme } from '../theme/ThemeContext';
+import { getUserProfile, getUserStats } from '../services/api';
+import BadgeDisplay, { evaluateBadges } from '../components/BadgeDisplay';
+import { getRankTitle } from '../components/XPBar';
+import AuthBottomSheet from '../components/AuthBottomSheet';
 
-export function Profile() {
-    const { user } = useAuth();
-    const [profile, setProfile] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+export default function Profile() {
+  const { user } = useAuth();
+  const { t, cardStyle } = useTheme();
 
-    useEffect(() => {
-        async function fetchProfile() {
-            if (!user) return;
+  const [stats, setStats] = useState({ total_xp: 0, streak: 0, badges: [] });
+  const [showAuthSheet, setShowAuthSheet] = useState(false);
 
-            try {
-                const data = await getUserProfile(user.uid);
-                setProfile(data);
-            } catch (err) {
-                console.error('Error fetching profile:', err);
-                setError('Failed to load profile');
-            } finally {
-                setLoading(false);
-            }
-        }
+  useEffect(() => {
+    if (!user?.uid) return;
+    let active = true;
 
-        fetchProfile();
-    }, [user]);
+    async function load() {
+      try {
+        const [profileRes, statsRes] = await Promise.allSettled([
+          getUserProfile(user.uid),
+          getUserStats(user.uid),
+        ]);
+        if (!active) return;
 
-    if (loading) {
-        return (
-            <div className="page-container flex items-center justify-center">
-                <div className="card-brutal p-8 text-center">
-                    <p className="font-mono text-lg">LOADING PROFILE...</p>
-                </div>
-            </div>
-        );
+        const merged = {
+          ...(profileRes.status === 'fulfilled' ? profileRes.value : {}),
+          ...(statsRes.status === 'fulfilled' ? statsRes.value : {}),
+        };
+        setStats((prev) => ({ ...prev, ...merged }));
+      } catch {
+        // keep defaults
+      }
     }
 
-    const stats = profile?.stats || {};
+    load();
+    return () => {
+      active = false;
+    };
+  }, [user?.uid]);
 
-    return (
-        <div className="page-container max-w-4xl mx-auto">
-            <h1 className="page-header flex items-center gap-4">
-                <span>👤</span> Profile
+  const displayName = user?.displayName || user?.email?.split('@')[0] || 'Scholar';
+  const initial = displayName.charAt(0).toUpperCase();
+  const totalXP = stats.total_xp || 0;
+  const streak = stats.streak || 0;
+  const currentLevel = Math.floor(totalXP / 500) + 1;
+  const xpInLevel = totalXP % 500;
+  const xpPercent = Math.min(100, Math.round((xpInLevel / 500) * 100));
+  const rankTitle = getRankTitle(currentLevel);
+
+  const evaluatedBadges = evaluateBadges(stats, stats.badges);
+  const unlockedCount = evaluatedBadges.filter((b) => b.unlocked).length;
+
+  return (
+    <div className="space-y-5 pb-28">
+      {/* Compact Learner Header Card */}
+      <section className="p-4 flex items-center justify-between gap-3" style={cardStyle('default')}>
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className="w-12 h-12 rounded-2xl flex items-center justify-center font-serif text-[22px] font-medium text-white shrink-0"
+            style={{ backgroundColor: t.primary }}
+          >
+            {initial}
+          </div>
+          <div className="min-w-0">
+            <h1 className="font-serif text-[20px] font-medium leading-tight truncate" style={{ color: t.text }}>
+              {displayName}
             </h1>
-
-            {/* Error */}
-            {error && (
-                <div className="card-brutal bg-brutal-red/10 border-brutal-red p-4 mb-8">
-                    <p className="font-mono text-brutal-red">{error}</p>
-                </div>
-            )}
-
-            {/* Profile Card */}
-            <div className="card-brutal mb-8">
-                <div className="flex flex-col md:flex-row items-center gap-6 mb-6 pb-6 border-b-4 border-brutal-black">
-                    {/* Avatar */}
-                    <div className="w-24 h-24 border-4 border-brutal-black bg-brutal-yellow flex items-center justify-center text-4xl font-black">
-                        {(profile?.display_name || profile?.email || 'U')[0].toUpperCase()}
-                    </div>
-
-                    {/* Info */}
-                    <div className="text-center md:text-left">
-                        <h2 className="text-2xl font-black uppercase">
-                            {profile?.display_name || 'User'}
-                        </h2>
-                        <p className="font-mono text-gray-600">{profile?.email}</p>
-                        <div className="mt-2 flex flex-wrap gap-2 justify-center md:justify-start">
-                            <span className="badge-brutal bg-brutal-purple text-white">
-                                Level {stats.level || 1}
-                            </span>
-                            <span className="badge-brutal bg-brutal-yellow">
-                                {stats.total_xp || 0} XP
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                {/* XP Bar */}
-                <XPBar currentXP={stats.total_xp || 0} level={stats.level || 1} />
-            </div>
-
-            {/* Statistics */}
-            <div className="card-brutal mb-8">
-                <h3 className="font-black uppercase text-lg mb-6 border-b-4 border-brutal-black pb-2">
-                    Statistics
-                </h3>
-
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <div className="text-center p-4 bg-gray-100 border-2 border-brutal-black">
-                        <div className="text-3xl font-black">{stats.streak || 0}</div>
-                        <div className="font-mono text-sm uppercase">Day Streak</div>
-                    </div>
-                    <div className="text-center p-4 bg-gray-100 border-2 border-brutal-black">
-                        <div className="text-3xl font-black">{stats.pronunciation_sessions || 0}</div>
-                        <div className="font-mono text-sm uppercase">🎤 Sessions</div>
-                    </div>
-                    <div className="text-center p-4 bg-gray-100 border-2 border-brutal-black">
-                        <div className="text-3xl font-black">{stats.spelling_sessions || 0}</div>
-                        <div className="font-mono text-sm uppercase">📝 Sessions</div>
-                    </div>
-                    <div className="text-center p-4 bg-gray-100 border-2 border-brutal-black">
-                        <div className="text-3xl font-black">
-                            {(stats.pronunciation_sessions || 0) + (stats.spelling_sessions || 0)}
-                        </div>
-                        <div className="font-mono text-sm uppercase">Total</div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Best Scores */}
-            <div className="card-brutal mb-8">
-                <h3 className="font-black uppercase text-lg mb-6 border-b-4 border-brutal-black pb-2">
-                    Best Scores
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="p-6 bg-brutal-blue/10 border-4 border-brutal-blue text-center">
-                        <div className="text-3xl sm:text-5xl font-black text-brutal-blue">
-                            {stats.best_pronunciation_score || 0}%
-                        </div>
-                        <div className="font-mono uppercase mt-2">🎤 Pronunciation</div>
-                    </div>
-                    <div className="p-6 bg-brutal-purple/10 border-4 border-brutal-purple text-center">
-                        <div className="text-3xl sm:text-5xl font-black text-brutal-purple">
-                            {stats.best_spelling_score || 0}%
-                        </div>
-                        <div className="font-mono uppercase mt-2">📝 Spelling</div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Badges */}
-            <div className="card-brutal">
-                <h3 className="font-black uppercase text-lg mb-6 border-b-4 border-brutal-black pb-2">
-                    Badges ({profile?.badges?.length || 0} earned)
-                </h3>
-                <BadgeDisplay earnedBadges={profile?.badges || []} showAll={true} />
-            </div>
+            <p className="text-[12px] truncate" style={{ color: t.muted }}>
+              {user?.email || 'Guest Scholar'}
+            </p>
+          </div>
         </div>
-    );
-}
 
-export default Profile;
+        <button
+          type="button"
+          onClick={() => setShowAuthSheet(true)}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-semibold shrink-0 transition-transform active:scale-95"
+          style={{
+            backgroundColor: t.bg,
+            borderColor: t.border,
+            color: t.text,
+          }}
+        >
+          <LogOut size={13} />
+          <span>Account</span>
+        </button>
+      </section>
+
+      {/* 3-Stat Horizontal Summary Strip */}
+      <section className="grid grid-cols-3 gap-2.5">
+        <div className="p-3.5 text-center" style={cardStyle('default')}>
+          <p className="font-mono text-[18px] font-semibold" style={{ color: t.text }}>
+            {totalXP}
+          </p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] mt-0.5" style={{ color: t.muted }}>
+            Total XP
+          </p>
+        </div>
+
+        <div className="p-3.5 text-center" style={cardStyle('highlight')}>
+          <p className="font-mono text-[18px] font-semibold" style={{ color: t.accent }}>
+            {streak}d
+          </p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] mt-0.5" style={{ color: t.muted }}>
+            Streak
+          </p>
+        </div>
+
+        <div className="p-3.5 text-center" style={cardStyle('default')}>
+          <p className="font-mono text-[18px] font-semibold" style={{ color: t.text }}>
+            {unlockedCount}/8
+          </p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] mt-0.5" style={{ color: t.muted }}>
+            Badges
+          </p>
+        </div>
+      </section>
+
+      {/* Level Progress Card */}
+      <section className="p-4 space-y-2.5" style={cardStyle('default')}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-serif text-[17px] font-medium" style={{ color: t.text }}>
+            Level {currentLevel} · {rankTitle}
+          </h2>
+          <span className="font-mono text-[12px] font-semibold" style={{ color: t.muted }}>
+            {xpInLevel}/500 XP
+          </span>
+        </div>
+
+        <div className="w-full h-3 rounded-full overflow-hidden" style={{ backgroundColor: t.bg }}>
+          <div
+            className="h-full rounded-full transition-all duration-500"
+            style={{
+              width: `${xpPercent}%`,
+              background: `linear-gradient(90deg, ${t.primary}, ${t.accent})`,
+            }}
+          />
+        </div>
+      </section>
+
+      {/* Full 8-Badge Interactive Grid */}
+      <section className="space-y-2.5">
+        <div>
+          <p
+            className="text-[10px] font-semibold uppercase tracking-[0.14em]"
+            style={{ color: t.muted }}
+          >
+            ACHIEVEMENTS
+          </p>
+          <h2 className="font-serif text-[18px] font-medium" style={{ color: t.text }}>
+            All Badges
+          </h2>
+        </div>
+        <BadgeDisplay stats={stats} badges={stats.badges} showCriteria={true} />
+      </section>
+
+      <AuthBottomSheet
+        isOpen={showAuthSheet}
+        onClose={() => setShowAuthSheet(false)}
+        dismissible={true}
+      />
+    </div>
+  );
+}

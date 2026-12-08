@@ -18,8 +18,9 @@ export default {
                 'brutal-orange': '#ff9100',
             },
             fontFamily: {
-                'mono': ['JetBrains Mono', 'Fira Code', 'monospace'],
-                'sans': ['Inter', 'system-ui', 'sans-serif'],
+                'serif': ['Newsreader', 'Georgia', 'serif'],
+                'sans': ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+                'mono': ['"JetBrains Mono"', 'monospace'],
             },
             boxShadow: {
                 'brutal': '4px 4px 0px 0px #0a0a0a',

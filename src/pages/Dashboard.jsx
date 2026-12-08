@@ -1,192 +1,334 @@
-/**
- * Dashboard Page
- * Main landing page with gamification stats and practice options
- */
-
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ChevronUp, Headphones, Mic, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { getUserProfile } from '../services/api';
+import { useTheme } from '../theme/ThemeContext';
+import { getDailyWords, getUserProfile, getUserStats } from '../services/api';
+import BotanicalWatermark from '../components/BotanicalWatermark';
+import WordOfTheDay from '../components/WordOfTheDay';
 import XPBar from '../components/XPBar';
 import BadgeDisplay from '../components/BadgeDisplay';
-import WordOfTheDay from '../components/WordOfTheDay';
 
-export function Dashboard() {
-    const { user } = useAuth();
-    const [profile, setProfile] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-
-    useEffect(() => {
-        async function fetchProfile() {
-            if (!user) return;
-
-            try {
-                const data = await getUserProfile(user.uid);
-                setProfile(data);
-            } catch (err) {
-                console.error('Error fetching profile:', err);
-                setError('Failed to load profile. Please try again.');
-            } finally {
-                setLoading(false);
-            }
-        }
-
-        fetchProfile();
-    }, [user]);
-
-    if (loading) {
-        return (
-            <div className="page-container flex items-center justify-center">
-                <div className="card-brutal p-8 text-center">
-                    <div className="flex items-center justify-center gap-2 mb-4">
-                        {[0, 1, 2, 3, 4].map((i) => (
-                            <div
-                                key={i}
-                                className="waveform-bar"
-                                style={{ animationDelay: `${i * 2}s` }}
-                            />
-                        ))}
-                    </div>
-                    <p className="font-mono text-lg">LOADING...</p>
-                </div>
-            </div>
-        );
-    }
-
-    const stats = profile?.stats || {
-        total_xp: 0,
-        level: 1,
-        streak: 0,
-        pronunciation_sessions: 0,
-        spelling_sessions: 0,
-    };
-
-    return (
-        <div className="page-container max-w-6xl mx-auto">
-            {/* Welcome Header */}
-            <div className="mb-8">
-                <h1 className="page-header">
-                    Welcome{profile?.display_name ? `, ${profile.display_name}` : ''}!
-                </h1>
-            </div>
-
-            {/* Word of the Day - TOP of dashboard */}
-            <WordOfTheDay />
-
-            {/* Error Message */}
-            {error && (
-                <div className="card-brutal bg-brutal-red/10 border-brutal-red p-4 mb-8">
-                    <p className="font-mono text-brutal-red">{error}</p>
-                </div>
-            )}
-
-            {/* Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-                {/* Level Card */}
-                <div className="card-brutal text-center">
-                    <div className="level-badge mx-auto mb-4">
-                        {stats.level}
-                    </div>
-                    <h3 className="font-black uppercase text-lg">Level</h3>
-                    <p className="font-mono text-sm text-gray-600">Keep practicing!</p>
-                </div>
-
-                {/* Streak Card */}
-                <div className="card-brutal text-center">
-                    <div className="streak-counter justify-center mb-4">
-                        <span className="streak-fire">🔥</span>
-                        <span className="text-4xl font-black">{stats.streak}</span>
-                    </div>
-                    <h3 className="font-black uppercase text-lg">Day Streak</h3>
-                    <p className="font-mono text-sm text-gray-600">
-                        {stats.streak > 0 ? "You're on fire!" : 'Start your streak!'}
-                    </p>
-                </div>
-
-                {/* Sessions Card */}
-                <div className="card-brutal text-center">
-                    <div className="text-4xl font-black mb-4">
-                        {stats.pronunciation_sessions + stats.spelling_sessions}
-                    </div>
-                    <h3 className="font-black uppercase text-lg">Total Sessions</h3>
-                    <p className="font-mono text-sm text-gray-600">
-                        🎤 {stats.pronunciation_sessions} | 📝 {stats.spelling_sessions}
-                    </p>
-                </div>
-            </div>
-
-            {/* XP Progress */}
-            <div className="card-brutal mb-8">
-                <h3 className="font-black uppercase text-lg mb-4 border-b-4 border-brutal-black pb-2">
-                    Experience Progress
-                </h3>
-                <XPBar currentXP={stats.total_xp} level={stats.level} />
-            </div>
-
-            {/* Practice Cards */}
-            <h2 className="font-black text-2xl uppercase mb-4 flex items-center gap-2">
-                <span>🎯</span> Start Practicing
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                {/* Pronunciation Card */}
-                <Link to="/pronunciation" className="card-brutal-hover group">
-                    <div className="flex items-center gap-4 mb-4">
-                        <span className="text-5xl">🎤</span>
-                        <div>
-                            <h3 className="font-black text-xl uppercase">Pronunciation</h3>
-                            <p className="font-mono text-sm text-gray-600">
-                                Practice speaking words correctly
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex items-center justify-between">
-                        <span className="badge-brutal bg-brutal-blue text-white">
-                            Voice Input
-                        </span>
-                        <span className="font-bold text-brutal-blue group-hover:translate-x-1 transition-transform">
-                            START →
-                        </span>
-                    </div>
-                </Link>
-
-                {/* Spelling Card */}
-                <Link to="/spelling" className="card-brutal-hover group">
-                    <div className="flex items-center gap-4 mb-4">
-                        <span className="text-5xl">📝</span>
-                        <div>
-                            <h3 className="font-black text-xl uppercase">Spelling</h3>
-                            <p className="font-mono text-sm text-gray-600">
-                                Listen and spell the words
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex items-center justify-between">
-                        <span className="badge-brutal bg-brutal-purple text-white">
-                            Audio Input
-                        </span>
-                        <span className="font-bold text-brutal-purple group-hover:translate-x-1 transition-transform">
-                            START →
-                        </span>
-                    </div>
-                </Link>
-            </div>
-
-            {/* Recent Badges */}
-            <div className="card-brutal">
-                <div className="flex items-center justify-between mb-4 border-b-4 border-brutal-black pb-2">
-                    <h3 className="font-black uppercase text-lg">Badges</h3>
-                    <Link
-                        to="/profile"
-                        className="font-mono text-sm text-brutal-blue hover:underline"
-                    >
-                        VIEW ALL →
-                    </Link>
-                </div>
-                <BadgeDisplay earnedBadges={profile?.badges || []} showAll={true} />
-            </div>
-        </div>
-    );
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
 }
 
-export default Dashboard;
+export default function Dashboard() {
+  const { user } = useAuth();
+  const { t, cardStyle } = useTheme();
+  const navigate = useNavigate();
+
+  const [stats, setStats] = useState({ total_xp: 0, streak: 0, badges: [] });
+  const [dailyWord, setDailyWord] = useState(null);
+  const [showLeaderboardSheet, setShowLeaderboardSheet] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const daily = await getDailyWords();
+        if (active && daily) {
+          const picked = Array.isArray(daily) ? daily[0] : daily.word ? daily : daily.words?.[0];
+          if (picked) setDailyWord(picked);
+        }
+      } catch {
+        // fallback handled by WordOfTheDay
+      }
+
+      if (!user?.uid) return;
+      try {
+        const [profileRes, statsRes] = await Promise.allSettled([
+          getUserProfile(user.uid),
+          getUserStats(user.uid),
+        ]);
+        if (!active) return;
+
+        const merged = {
+          ...(profileRes.status === 'fulfilled' ? profileRes.value : {}),
+          ...(statsRes.status === 'fulfilled' ? statsRes.value : {}),
+        };
+        setStats((prev) => ({ ...prev, ...merged }));
+      } catch {
+        // keep defaults
+      }
+    }
+
+    load();
+    return () => {
+      active = false;
+    };
+  }, [user?.uid]);
+
+  const firstName =
+    (user?.displayName || user?.email?.split('@')[0] || 'Scholar').split(' ')[0];
+
+  const userXP = stats.total_xp || 0;
+  const leaderboard = [
+    { id: '1', name: 'Elena Vance', total_xp: Math.max(1420, userXP + 180) },
+    { id: '2', name: 'Marcus Chen', total_xp: Math.max(980, userXP + 65) },
+    { id: 'self', name: user?.displayName || firstName, total_xp: userXP, isCurrentUser: true },
+    { id: '4', name: 'Sofia Alvarez', total_xp: Math.max(320, Math.floor(userXP * 0.7)) },
+    { id: '5', name: 'Liam O’Connor', total_xp: Math.max(180, Math.floor(userXP * 0.45)) },
+  ].sort((a, b) => b.total_xp - a.total_xp);
+
+  return (
+    <div className="space-y-5 pb-28">
+      {/* 1. Uncluttered Greeting Header */}
+      <header className="flex items-center justify-between gap-3 pt-1">
+        <div>
+          <p
+            className="text-[10px] font-semibold uppercase tracking-[0.14em]"
+            style={{ color: t.muted }}
+          >
+            POCKET EDITORIAL STUDIO
+          </p>
+          <h1
+            className="font-serif text-[28px] font-medium leading-tight tracking-[-0.02em] mt-0.5"
+            style={{ color: t.text }}
+          >
+            {getGreeting()},{' '}
+            <span className="italic" style={{ color: t.primary }}>
+              {firstName}
+            </span>
+          </h1>
+        </div>
+        <BotanicalWatermark className="w-16 h-16 opacity-65 shrink-0" />
+      </header>
+
+      {/* 2. Hero Word of the Day */}
+      <WordOfTheDay dailyWord={dailyWord} />
+
+      {/* 3. 2-Column Practice Launcher Bento Row */}
+      <section className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => navigate('/pronunciation')}
+          className="min-h-[138px] p-4 rounded-3xl text-left flex flex-col justify-between transition-transform active:scale-[0.98]"
+          style={cardStyle('default')}
+        >
+          <div
+            className="w-10 h-10 rounded-2xl flex items-center justify-center"
+            style={{ backgroundColor: t.softSurface, color: t.primary }}
+          >
+            <Mic size={20} />
+          </div>
+          <div>
+            <h2 className="font-serif text-[18px] font-medium leading-tight" style={{ color: t.text }}>
+              Pronunciation
+            </h2>
+            <p className="text-[12px] mt-0.5" style={{ color: t.muted }}>
+              Speak &amp; score phonemes
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/spelling')}
+          className="min-h-[138px] p-4 rounded-3xl text-left flex flex-col justify-between transition-transform active:scale-[0.98]"
+          style={cardStyle('accent')}
+        >
+          <div
+            className="w-10 h-10 rounded-2xl flex items-center justify-center"
+            style={{ backgroundColor: `${t.accent}20`, color: t.accent }}
+          >
+            <Headphones size={20} />
+          </div>
+          <div>
+            <h2 className="font-serif text-[18px] font-medium leading-tight" style={{ color: t.text }}>
+              Spelling Audio
+            </h2>
+            <p className="text-[12px] mt-0.5" style={{ color: t.muted }}>
+              Listen &amp; spell accurately
+            </p>
+          </div>
+        </button>
+      </section>
+
+      {/* 4. Compact Weekly Leaderboard Card */}
+      <section className="p-4" style={cardStyle('default')}>
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <p
+              className="text-[10px] font-semibold uppercase tracking-[0.14em]"
+              style={{ color: t.muted }}
+            >
+              SCHOLAR CIRCLE
+            </p>
+            <h2 className="font-serif text-[18px] font-medium leading-tight" style={{ color: t.text }}>
+              Weekly Leaderboard
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowLeaderboardSheet(true)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-transform active:scale-95"
+            style={{
+              backgroundColor: t.bg,
+              borderColor: t.border,
+              color: t.text,
+            }}
+          >
+            <span>Full Standings</span>
+            <ChevronUp size={13} />
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          {leaderboard.slice(0, 3).map((entry, idx) => {
+            const rank = idx + 1;
+            return (
+              <div
+                key={entry.id}
+                className="flex items-center justify-between px-3 py-2.5 rounded-2xl"
+                style={{
+                  backgroundColor: entry.isCurrentUser ? `${t.softSurface}88` : t.bg,
+                }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="w-6 h-6 rounded-full font-mono text-[11px] font-semibold flex items-center justify-center shrink-0"
+                    style={{
+                      backgroundColor: rank === 1 ? t.highlight : t.card,
+                      color: t.text,
+                    }}
+                  >
+                    {rank}
+                  </span>
+                  <span
+                    className="text-[13px] font-medium truncate"
+                    style={{ color: t.text }}
+                  >
+                    {entry.name}
+                  </span>
+                  {entry.isCurrentUser && (
+                    <span
+                      className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase text-white shrink-0"
+                      style={{ backgroundColor: t.accent }}
+                    >
+                      YOU
+                    </span>
+                  )}
+                </div>
+                <span
+                  className="font-mono text-[12px] font-semibold shrink-0"
+                  style={{ color: t.text }}
+                >
+                  {entry.total_xp} XP
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 5. Enhanced XP Progress Card */}
+      <XPBar totalXP={userXP} />
+
+      {/* 6. Achievement Badges 2x4 Grid */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between">
+          <div>
+            <p
+              className="text-[10px] font-semibold uppercase tracking-[0.14em]"
+              style={{ color: t.muted }}
+            >
+              MILESTONES
+            </p>
+            <h2 className="font-serif text-[18px] font-medium leading-tight" style={{ color: t.text }}>
+              Achievement Badges
+            </h2>
+          </div>
+        </div>
+        <BadgeDisplay stats={stats} badges={stats.badges} />
+      </section>
+
+      {/* Full-Standings Bottom Sheet */}
+      {showLeaderboardSheet && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+          onClick={() => setShowLeaderboardSheet(false)}
+        >
+          <div
+            className="w-full max-w-[430px] rounded-t-3xl p-5 pb-8 shadow-2xl max-h-[55vh] overflow-y-auto"
+            style={{
+              backgroundColor: t.card,
+              color: t.text,
+              borderTop: `1px solid ${t.border}`,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <p
+                  className="text-[10px] font-semibold uppercase tracking-[0.14em]"
+                  style={{ color: t.muted }}
+                >
+                  SCHOLAR CIRCLE
+                </p>
+                <h3 className="font-serif text-[20px] font-medium">
+                  Full Standings
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLeaderboardSheet(false)}
+                className="w-9 h-9 rounded-full flex items-center justify-center"
+                style={{ backgroundColor: t.bg, color: t.muted }}
+                aria-label="Close standings"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {leaderboard.map((entry, idx) => {
+                const rank = idx + 1;
+                return (
+                  <div
+                    key={entry.id}
+                    className="flex items-center justify-between px-3.5 py-2.5 rounded-2xl"
+                    style={{
+                      backgroundColor: entry.isCurrentUser ? `${t.softSurface}88` : t.bg,
+                    }}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className="w-6 h-6 rounded-full font-mono text-[11px] font-semibold flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: rank === 1 ? t.highlight : t.card,
+                          color: t.text,
+                        }}
+                      >
+                        {rank}
+                      </span>
+                      <span className="text-[13px] font-medium truncate">
+                        {entry.name}
+                      </span>
+                      {entry.isCurrentUser && (
+                        <span
+                          className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase text-white shrink-0"
+                          style={{ backgroundColor: t.accent }}
+                        >
+                          YOU
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono text-[12px] font-semibold shrink-0">
+                      {entry.total_xp} XP
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

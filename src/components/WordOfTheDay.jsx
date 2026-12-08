@@ -1,118 +1,144 @@
-/**
- * Word of the Day Component
- * Displays 5 daily words with auto-rotation every 2 seconds
- */
+import { useState, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Sparkles, Volume2 } from 'lucide-react';
+import { useTheme } from '../theme/ThemeContext';
+import { getTTSAudio, createAudioUrl, revokeAudioUrl } from '../services/api';
+import BotanicalWatermark from './BotanicalWatermark';
 
-import { useState, useEffect } from 'react';
-import { getDailyWords } from '../services/api';
+const FALLBACK_WORD = {
+  word: 'effervescent',
+  ipa: '/ˌɛfərˈvɛsənt/',
+  pos: 'adjective',
+  definition: 'Vivacious and enthusiastic; giving off bubbles of gas.',
+  example: 'Her effervescent spirit brightened the entire studio.',
+};
 
-export function WordOfTheDay() {
-    const [words, setWords] = useState([]);
-    const [currentIndex, setCurrentIndex] = useState(0);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
+export default function WordOfTheDay({ dailyWord }) {
+  const { t, cardStyle } = useTheme();
+  const navigate = useNavigate();
+  const [playing, setPlaying] = useState(false);
+  const audioRef = useRef(null);
 
-    // Fetch daily words on mount
-    useEffect(() => {
-        async function fetchDailyWords() {
-            try {
-                const data = await getDailyWords();
-                setWords(data.words || []);
-            } catch (err) {
-                console.error('Error fetching daily words:', err);
-                setError('Failed to load words of the day');
-            } finally {
-                setLoading(false);
-            }
-        }
+  const item = dailyWord?.word ? dailyWord : FALLBACK_WORD;
 
-        fetchDailyWords();
-    }, []);
-
-    // Auto-rotate words every 5 seconds
-    useEffect(() => {
-        if (words.length === 0) return;
-
-        const interval = setInterval(() => {
-            setCurrentIndex((prev) => (prev + 1) % words.length);
-        }, 2000);
-
-        return () => clearInterval(interval);
-    }, [words.length]);
-
-    // Handle dot click
-    const handleDotClick = (index) => {
-        setCurrentIndex(index);
-    };
-
-    if (loading) {
-        return (
-            <div className="card-brutal bg-gradient-to-br from-brutal-yellow to-yellow-300 mb-8">
-                <div className="text-center py-6">
-                    <div className="flex items-center justify-center gap-2 mb-2">
-                        {[0, 1, 2].map((i) => (
-                            <div
-                                key={i}
-                                className="w-2 h-2 rounded-full bg-brutal-black animate-pulse"
-                                style={{ animationDelay: `${i * 2}s` }}
-                            />
-                        ))}
-                    </div>
-                    <p className="font-mono text-sm">Loading words of the day...</p>
-                </div>
-            </div>
-        );
+  const handlePlayAudio = async () => {
+    if (playing) return;
+    setPlaying(true);
+    try {
+      const blob = await getTTSAudio(item.word);
+      const url = createAudioUrl(blob);
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      audio.onended = () => {
+        revokeAudioUrl(url);
+        setPlaying(false);
+      };
+      audio.onerror = () => {
+        revokeAudioUrl(url);
+        setPlaying(false);
+      };
+      await audio.play();
+    } catch {
+      setPlaying(false);
     }
+  };
 
-    if (error || words.length === 0) {
-        return null; // Don't show section if no words available
-    }
+  const handlePractice = (path) => {
+    navigate(path, { state: { preloadedWord: item } });
+  };
 
-    const currentWord = words[currentIndex];
+  return (
+    <section
+      className="relative p-4 overflow-hidden"
+      style={cardStyle('highlight')}
+    >
+      <BotanicalWatermark className="absolute -bottom-3 -right-3 w-28 h-28 opacity-20" />
 
-    return (
-        <div className="card-brutal bg-gradient-to-br from-brutal-yellow to-yellow-300 mb-6 overflow-hidden p-4">
-            {/* Header */}
-            <div className="border-b-2 border-brutal-black pb-2 mb-3">
-                <h2 className="font-black text-base uppercase flex items-center gap-2">
-                    <span>📚</span> Word of the Day
-                </h2>
-            </div>
-
-            {/* Word Display - Fixed height container */}
-            <div className="text-center py-2 h-[100px] flex flex-col justify-center overflow-hidden">
-                <div
-                    key={currentIndex}
-                    className="animate-fade-in"
-                >
-                    {/* Big Word - Fixed height with truncation */}
-                    <h3 className="font-black text-2xl md:text-3xl uppercase tracking-wide mb-2 truncate px-2">
-                        {currentWord.word}
-                    </h3>
-
-                    {/* Meaning - Fixed height with line clamp */}
-                    <p className="font-mono text-sm text-brutal-black/80 max-w-md mx-auto px-2 line-clamp-2">
-                        "{currentWord.meaning}"
-                    </p>
-                </div>
-            </div>
-
-            {/* Dot Indicators */}
-            <div className="flex items-center justify-center gap-2 pt-3 border-t-2 border-brutal-black mt-3">
-                {words.map((_, index) => (
-                    <button
-                        key={index}
-                        onClick={() => handleDotClick(index)}
-                        className={`w-2.5 h-2.5 rounded-full border-2 border-brutal-black transition-all duration-300 ${index === currentIndex
-                            ? 'bg-brutal-black scale-125'
-                            : 'bg-white hover:bg-gray-300'
-                            }`}
-                        aria-label={`Go to word ${index + 1}`}
-                    />
-                ))}
-            </div>
+      <div className="relative z-10">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <span
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
+            style={{ backgroundColor: `${t.highlight}55`, color: t.text }}
+          >
+            <Sparkles size={12} />
+            Word of the Day
+          </span>
+          <span
+            className="px-2.5 py-1 rounded-full text-[11px] font-medium"
+            style={{ backgroundColor: t.softSurface, color: t.primary }}
+          >
+            {item.pos || item.part_of_speech || 'word'}
+          </span>
         </div>
-    );
-}
 
-export default WordOfTheDay;
+        <div className="flex items-center justify-between gap-3 mb-2.5">
+          <div className="min-w-0">
+            <h2
+              className="font-serif text-[30px] font-medium leading-tight tracking-[-0.02em] truncate"
+              style={{ color: t.text }}
+            >
+              {item.word}
+            </h2>
+            {item.ipa && (
+              <p
+                className="font-mono text-[12px] mt-0.5"
+                style={{ color: t.muted }}
+              >
+                {item.ipa}
+              </p>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handlePlayAudio}
+            disabled={playing}
+            className="w-12 h-12 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95"
+            style={{ backgroundColor: t.softSurface, color: t.primary }}
+            aria-label={`Listen to ${item.word}`}
+          >
+            <Volume2 size={20} className={playing ? 'animate-pulse' : ''} />
+          </button>
+        </div>
+
+        <p className="text-[13px] leading-relaxed mb-2.5" style={{ color: t.text }}>
+          {item.definition}
+        </p>
+
+        {item.example && (
+          <blockquote
+            className="font-serif italic text-[14px] leading-relaxed pl-3 border-l-2 mb-3.5"
+            style={{ borderColor: t.highlight, color: t.muted }}
+          >
+            “{item.example}”
+          </blockquote>
+        )}
+
+        <div
+          className="pt-3 border-t flex items-center justify-between text-[12px] font-semibold"
+          style={{ borderColor: t.border }}
+        >
+          <span style={{ color: t.muted }}>Practice this word:</span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => handlePractice('/pronunciation')}
+              className="transition-opacity hover:opacity-80"
+              style={{ color: t.primary }}
+            >
+              Speak &gt;
+            </button>
+            <button
+              type="button"
+              onClick={() => handlePractice('/spelling')}
+              className="transition-opacity hover:opacity-80"
+              style={{ color: t.accent }}
+            >
+              Spell &gt;
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

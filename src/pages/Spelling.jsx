@@ -1,260 +1,290 @@
-/**
- * Spelling Practice Page
- * Listen to audio and type the spelling
- */
-
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { CheckCircle2, HelpCircle, RotateCcw, XCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { getWord, getWordAudioUrl, evaluateSpelling, updateUserStats, revokeAudioUrl } from '../services/api';
+import { useTheme } from '../theme/ThemeContext';
+import { evaluateSpelling, getWord, updateUserStats } from '../services/api';
 import AudioPlayer from '../components/AudioPlayer';
 
-export function Spelling() {
-    const { user } = useAuth();
-    const [difficulty, setDifficulty] = useState('easy');
-    const [currentWord, setCurrentWord] = useState(null);
-    const [audioUrl, setAudioUrl] = useState(null);
-    const [userInput, setUserInput] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [evaluating, setEvaluating] = useState(false);
-    const [result, setResult] = useState(null);
-    const [error, setError] = useState(null);
-    const [showHint, setShowHint] = useState(false);
+const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
-    // Fetch a new word and its audio
-    const fetchWord = async () => {
-        setLoading(true);
-        setResult(null);
-        setError(null);
-        setUserInput('');
-        setShowHint(false);
+export default function Spelling() {
+  const { user } = useAuth();
+  const { t, cardStyle, buttonStyle } = useTheme();
+  const location = useLocation();
 
-        // Revoke old blob audio URL if it was a blob URL
-        if (audioUrl && audioUrl.startsWith('blob:')) {
-            revokeAudioUrl(audioUrl);
-            setAudioUrl(null);
-        }
+  const [difficulty, setDifficulty] = useState('easy');
+  const [wordObj, setWordObj] = useState(() => location.state?.preloadedWord || null);
+  const [loadingWord, setLoadingWord] = useState(false);
+  const [userSpelling, setUserSpelling] = useState('');
+  const [showHint, setShowHint] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState(null);
+  const [errorMsg, setErrorMsg] = useState('');
 
-        try {
-            // Get word
-            const word = await getWord('spelling', difficulty);
-            setCurrentWord(word);
+  const fetchNextWord = useCallback(
+    async (diff = difficulty) => {
+      setLoadingWord(true);
+      setResult(null);
+      setUserSpelling('');
+      setShowHint(false);
+      setErrorMsg('');
+      try {
+        const data = await getWord('spelling', diff);
+        setWordObj(data);
+      } catch {
+        setErrorMsg('Could not load a word. Please try again.');
+      } finally {
+        setLoadingWord(false);
+      }
+    },
+    [difficulty]
+  );
 
-            // Get TTS audio (uses Firestore Base64 cache first, then Groq on-demand)
-            const url = await getWordAudioUrl(word.word, difficulty, word.id, word.audio_base64);
-            setAudioUrl(url);
-        } catch (err) {
-            setError('Failed to load word. Please try again.');
-            console.error(err);
-        } finally {
-            setLoading(false);
-        }
-    };
+  useEffect(() => {
+    if (!location.state?.preloadedWord) {
+      fetchNextWord(difficulty);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [difficulty]);
 
-    // Fetch word on mount and difficulty change
-    useEffect(() => {
-        fetchWord();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!wordObj?.word || !userSpelling.trim() || submitting) return;
 
-        // Cleanup on unmount
-        return () => {
-            if (audioUrl && audioUrl.startsWith('blob:')) {
-                revokeAudioUrl(audioUrl);
-            }
-        };
-    }, [difficulty]);
+    setSubmitting(true);
+    setErrorMsg('');
+    try {
+      const res = await evaluateSpelling(userSpelling.trim(), wordObj.word);
+      setResult(res);
 
-    // Submit spelling for evaluation
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        if (!userInput.trim() || !currentWord) return;
+      if (user?.uid && typeof res?.score === 'number') {
+        updateUserStats(
+          user.uid,
+          res.score,
+          'spelling',
+          wordObj.word,
+          difficulty
+        ).catch(() => {});
+      }
+    } catch {
+      setErrorMsg('Could not evaluate spelling. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-        setEvaluating(true);
-        setError(null);
+  const wordText = wordObj?.word || 'effervescent';
+  const posText = wordObj?.pos || wordObj?.part_of_speech || 'word';
 
-        try {
-            const evalResult = await evaluateSpelling(userInput.trim(), currentWord.word);
-            setResult(evalResult);
+  return (
+    <div className="space-y-4 pb-28">
+      {/* Top Difficulty & Skip Row */}
+      <div className="flex items-center justify-between gap-2">
+        <div
+          className="inline-flex p-1 rounded-full border"
+          style={{ backgroundColor: t.card, borderColor: t.border }}
+        >
+          {DIFFICULTIES.map((diff) => {
+            const active = difficulty === diff;
+            return (
+              <button
+                key={diff}
+                type="button"
+                onClick={() => setDifficulty(diff)}
+                className="px-3 py-1 rounded-full text-[12px] font-semibold capitalize transition-colors"
+                style={{
+                  backgroundColor: active ? t.primary : 'transparent',
+                  color: active ? '#FFFFFF' : t.muted,
+                }}
+              >
+                {diff}
+              </button>
+            );
+          })}
+        </div>
 
-            // Update user stats with distinct-word streak & idempotency support
-            if (user) {
-                const attemptId = `spelling_${currentWord.word}_${Date.now()}`;
-                await updateUserStats(user.uid, evalResult.score, 'spelling', currentWord.word, difficulty, attemptId);
-            }
-        } catch (err) {
-            setError('Failed to evaluate spelling. Please try again.');
-            console.error(err);
-        } finally {
-            setEvaluating(false);
-        }
-    };
+        <button
+          type="button"
+          onClick={() => fetchNextWord(difficulty)}
+          disabled={loadingWord}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-[12px] font-semibold transition-transform active:scale-95 disabled:opacity-50"
+          style={{
+            backgroundColor: t.card,
+            borderColor: t.border,
+            color: t.text,
+          }}
+        >
+          <RotateCcw size={13} />
+          <span>Skip</span>
+        </button>
+      </div>
 
-    // Get score class for styling
-    const getScoreClass = (score) => {
-        if (score >= 90) return 'excellent';
-        if (score >= 70) return 'good';
-        if (score >= 50) return 'needs-work';
-        return 'poor';
-    };
+      {/* Compact Audio Stage Card */}
+      <section className="p-4 space-y-3" style={cardStyle('accent')}>
+        <div className="flex items-center justify-between">
+          <span
+            className="px-2.5 py-1 rounded-full text-[11px] font-semibold capitalize"
+            style={{ backgroundColor: t.softSurface, color: t.primary }}
+          >
+            {posText} · {wordText.length} letters
+          </span>
+        </div>
 
-    // Get hint (first letter and length)
-    const getHint = () => {
-        if (!currentWord) return '';
-        const word = currentWord.word;
-        return `${word[0].toUpperCase()}${'_'.repeat(word.length - 1)} (${word.length} letters)`;
-    };
+        {loadingWord ? (
+          <p className="font-mono text-[13px] py-2" style={{ color: t.muted }}>
+            Loading audio prompt...
+          </p>
+        ) : (
+          <p className="text-[13px] leading-relaxed" style={{ color: t.text }}>
+            {wordObj?.definition || 'Listen carefully and spell the word you hear.'}
+          </p>
+        )}
 
-    return (
-        <div className="page-container max-w-4xl mx-auto">
-            <h1 className="page-header flex items-center gap-4">
-                <span>📝</span> Spelling Practice
-            </h1>
+        <AudioPlayer word={wordText} />
+      </section>
 
-            {/* Difficulty Selector */}
-            <div className="card-brutal mb-8">
-                <h3 className="font-bold uppercase text-sm mb-3">Select Difficulty</h3>
-                <div className="flex flex-wrap gap-3">
-                    {['easy', 'medium', 'hard'].map((d) => (
-                        <button
-                            key={d}
-                            onClick={() => setDifficulty(d)}
-                            className={`
-                px-6 py-2 font-bold uppercase border-4 border-brutal-black
-                transition-all duration-150
-                ${difficulty === d
-                                    ? d === 'easy'
-                                        ? 'bg-brutal-green shadow-none translate-x-1 translate-y-1'
-                                        : d === 'medium'
-                                            ? 'bg-brutal-yellow shadow-none translate-x-1 translate-y-1'
-                                            : 'bg-brutal-red text-white shadow-none translate-x-1 translate-y-1'
-                                    : 'bg-brutal-white shadow-brutal hover:shadow-brutal-hover hover:-translate-x-0.5 hover:-translate-y-0.5'
-                                }
-              `}
-                        >
-                            {d}
-                        </button>
-                    ))}
+      {/* Spelling Input & Submit Card */}
+      <section className="p-4 space-y-3" style={cardStyle('default')}>
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="spelling-input"
+            className="text-[10px] font-semibold uppercase tracking-[0.14em]"
+            style={{ color: t.muted }}
+          >
+            ENTER SPELLING
+          </label>
+          <button
+            type="button"
+            onClick={() => setShowHint((prev) => !prev)}
+            className="inline-flex items-center gap-1 text-[12px] font-medium"
+            style={{ color: t.primary }}
+          >
+            <HelpCircle size={14} />
+            <span>First-letter hint</span>
+          </button>
+        </div>
+
+        {showHint && (
+          <p
+            className="px-3 py-1.5 rounded-xl font-mono text-[12px]"
+            style={{ backgroundColor: t.softSurface, color: t.primary }}
+          >
+            Starts with: “{wordText.charAt(0)}...”
+          </p>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <input
+            id="spelling-input"
+            type="text"
+            value={userSpelling}
+            onChange={(e) => setUserSpelling(e.target.value)}
+            placeholder="Type what you hear..."
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck="false"
+            className="w-full px-4 py-3.5 rounded-2xl border font-mono text-base tracking-wider outline-none"
+            style={{
+              backgroundColor: t.bg,
+              borderColor: t.border,
+              color: t.text,
+            }}
+          />
+
+          <button
+            type="submit"
+            disabled={submitting || !userSpelling.trim() || loadingWord}
+            className="w-full py-3.5 text-[14px] font-semibold transition-transform active:scale-95 disabled:opacity-60"
+            style={buttonStyle('accent')}
+          >
+            {submitting ? 'Checking...' : 'Check Spelling'}
+          </button>
+        </form>
+      </section>
+
+      {errorMsg && (
+        <div
+          className="px-4 py-2.5 rounded-2xl text-[12px] font-medium text-center"
+          style={{
+            backgroundColor: `${t.accent}18`,
+            color: t.accentDark,
+            border: `1px solid ${t.accent}44`,
+          }}
+        >
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Evaluation Result Card */}
+      {result && (
+        <section
+          className="p-4 space-y-3"
+          style={cardStyle(result.is_exact ? 'highlight' : 'default')}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              {result.is_exact ? (
+                <CheckCircle2 size={24} style={{ color: t.primary }} />
+              ) : (
+                <XCircle size={24} style={{ color: t.accent }} />
+              )}
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[16px] font-semibold" style={{ color: t.text }}>
+                    {result.score ?? 0}/100
+                  </span>
+                  <span
+                    className="px-2 py-0.5 rounded-full font-mono text-[11px] font-semibold"
+                    style={{ backgroundColor: t.highlight, color: t.text }}
+                  >
+                    +{result.score ?? 0} XP
+                  </span>
                 </div>
+                <p className="text-[12px]" style={{ color: t.muted }}>
+                  {result.is_exact
+                    ? 'Exact match!'
+                    : `Levenshtein edit distance: ${result.distance ?? 0}`}
+                </p>
+              </div>
             </div>
 
-            {/* Error Message */}
-            {error && (
-                <div className="card-brutal bg-brutal-red/10 border-brutal-red p-4 mb-8">
-                    <p className="font-mono text-brutal-red">{error}</p>
-                </div>
-            )}
+            <button
+              type="button"
+              onClick={() => fetchNextWord(difficulty)}
+              className="px-4 py-2 text-[13px] font-semibold transition-transform active:scale-95"
+              style={buttonStyle('primary')}
+            >
+              Next -&gt;
+            </button>
+          </div>
 
-            {/* Main Content */}
-            {loading ? (
-                <div className="card-brutal text-center py-12">
-                    <p className="font-mono text-lg">Loading word...</p>
-                </div>
-            ) : currentWord && !result ? (
-                <div className="card-brutal">
-                    <div className="text-center mb-8">
-                        <span className={`difficulty-${difficulty} mb-4 inline-block`}>
-                            {difficulty.toUpperCase()}
-                        </span>
-                        <h2 className="font-black text-2xl uppercase mb-6">
-                            Listen and Spell the Word
-                        </h2>
-
-                        {/* Audio Player */}
-                        <AudioPlayer audioUrl={audioUrl} autoPlay={false} />
-
-                        {/* Hint */}
-                        <div className="mt-6">
-                            {showHint ? (
-                                <p className="font-mono text-lg text-gray-600">
-                                    Hint: {getHint()}
-                                </p>
-                            ) : (
-                                <button
-                                    onClick={() => setShowHint(true)}
-                                    className="font-mono text-sm text-brutal-blue hover:underline"
-                                >
-                                    Need a hint?
-                                </button>
-                            )}
-                        </div>
-                    </div>
-
-                    {/* Spelling Input */}
-                    <form onSubmit={handleSubmit} className="border-t-4 border-brutal-black pt-8">
-                        <div className="mb-6">
-                            <label className="block font-bold uppercase text-sm mb-3 text-center">
-                                Type Your Answer
-                            </label>
-                            <input
-                                type="text"
-                                value={userInput}
-                                onChange={(e) => setUserInput(e.target.value)}
-                                className="input-brutal text-center text-2xl tracking-widest"
-                                placeholder="Type here..."
-                                autoFocus
-                                disabled={evaluating}
-                            />
-                        </div>
-
-                        <div className="text-center">
-                            <button
-                                type="submit"
-                                disabled={evaluating || !userInput.trim()}
-                                className="btn-brutal-primary text-lg px-8 py-4"
-                            >
-                                {evaluating ? 'CHECKING...' : 'CHECK SPELLING'}
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            ) : null}
-
-            {/* Results Display */}
-            {result && (
-                <div className="card-brutal animate-bounce-in">
-                    <div className="text-center mb-8">
-                        <h3 className="font-bold uppercase text-lg mb-4">Your Score</h3>
-                        <div className={`score-display ${getScoreClass(result.score)}`}>
-                            {result.score}%
-                        </div>
-                        <p className="font-mono mt-4 text-lg">{result.feedback}</p>
-                    </div>
-
-                    {/* Comparison */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8 border-t-4 border-brutal-black pt-6">
-                        <div className={`p-4 border-4 ${result.score === 100 ? 'bg-brutal-green/20 border-brutal-green' : 'bg-gray-100 border-brutal-black'}`}>
-                            <h4 className="font-bold uppercase text-sm mb-2">Your Answer</h4>
-                            <p className="font-mono text-lg sm:text-2xl tracking-wider break-all">{result.user_text}</p>
-                        </div>
-                        <div className="p-4 bg-gray-100 border-4 border-brutal-black">
-                            <h4 className="font-bold uppercase text-sm mb-2">Correct Spelling</h4>
-                            <p className="font-mono text-lg sm:text-2xl tracking-wider">{result.correct_word}</p>
-                        </div>
-                    </div>
-
-                    {/* Play Audio Again */}
-                    <div className="text-center mb-6">
-                        <AudioPlayer audioUrl={audioUrl} />
-                    </div>
-
-                    {/* XP Earned */}
-                    <div className="text-center p-4 bg-brutal-yellow border-4 border-brutal-black mb-6">
-                        <p className="font-black text-lg">
-                            +{result.score} XP EARNED! 🎉
-                        </p>
-                    </div>
-
-                    {/* Next Word Button */}
-                    <div className="text-center">
-                        <button
-                            onClick={fetchWord}
-                            className="btn-brutal-secondary text-lg"
-                        >
-                            NEXT WORD →
-                        </button>
-                    </div>
-                </div>
-            )}
-        </div>
-    );
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="p-3 rounded-xl" style={{ backgroundColor: t.bg }}>
+              <p
+                className="text-[10px] font-semibold uppercase tracking-[0.14em] mb-1"
+                style={{ color: t.muted }}
+              >
+                Your Entry
+              </p>
+              <p className="font-mono text-[13px] break-all" style={{ color: t.text }}>
+                {userSpelling || '—'}
+              </p>
+            </div>
+            <div className="p-3 rounded-xl" style={{ backgroundColor: t.bg }}>
+              <p
+                className="text-[10px] font-semibold uppercase tracking-[0.14em] mb-1"
+                style={{ color: t.muted }}
+              >
+                Correct Word
+              </p>
+              <p className="font-mono text-[13px] break-all" style={{ color: t.primary }}>
+                {result.target_word || wordText}
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
+    </div>
+  );
 }
-
-export default Spelling;
